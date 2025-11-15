@@ -8,18 +8,25 @@
 
 ## Color Palette
 
-SafePay uses a calming, accessible color scheme with deep purples and fresh greens:
+SafePay uses a clean, professional color scheme with strategic purple and green accents:
 
-**Primary Colors:**
-- Deep Purple (#362C59) - Main brand color, used for primary actions and navigation
-- Dark Blue (#020659) - Supporting dark tone for depth
+**Version 2: Clean & Professional**
+
+**Background:**
+- Neutral whites and light grays for maximum clarity and readability
+- Deep purple (#362C59) sidebar for elegant navigation
+- Dark blue (#020659) depths in dark mode
+
+**Primary Actions:**
+- Sage Green (#95A672) - Primary buttons and key actions
+- Creates a calm, trustworthy feeling for financial operations
 
 **Accent Colors:**
-- Sage Green (#95A672) - Secondary actions and muted highlights
-- Light Yellow-Green (#DAF280) - Success states and positive feedback
-- Pale Yellow (#F2EB85) - Warnings and attention-drawing elements
+- Light Yellow-Green (#DAF280) - Success states, highlights, and sidebar accents
+- Pale Yellow (#F2EB85) - Warning states and attention elements
+- Deep Purple (#362C59) - Dark mode cards and structural elements
 
-This palette combines professionalism (purple/blue) with approachability (green/yellow), creating a trustworthy yet friendly atmosphere suitable for seniors managing finances.
+This refined version keeps a neutral base for clarity while using the purple/green palette strategically for navigation and actions—perfect for seniors who need clear visual hierarchy.
 
 **Key Principles**:
 - Accessibility-first for senior users (large touch targets, clear hierarchy, high contrast)
