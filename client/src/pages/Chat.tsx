@@ -6,7 +6,7 @@ export default function Chat() {
     {
       id: "1",
       role: "assistant",
-      content: "Hello! I'm your bill payment assistant. I can help you review your bills, confirm payments, and answer any questions you have. What would you like to know?",
+      content: "Hello! I'm your SafePay assistant. I can help you review your bills, confirm payments, and answer any questions you have. What would you like to know?",
       timestamp: new Date(Date.now() - 60000),
     },
     {

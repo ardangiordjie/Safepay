@@ -1,10 +1,10 @@
-# Design Guidelines: AI-Powered Bill Payment Assistant for Seniors
+# Design Guidelines: SafePay - AI-Powered Bill Payment Assistant for Seniors
 
 ## Design Approach
 
 **Selected Approach**: Design System (Material Design 3)
 
-**Rationale**: This is a utility-focused application prioritizing accessibility, trust, and ease of use for seniors and caregivers. Material Design 3 provides robust accessibility guidelines, clear component patterns, and established interaction models perfect for financial applications requiring clarity and reliability.
+**Rationale**: SafePay is a utility-focused application prioritizing accessibility, trust, and ease of use for seniors and caregivers. Material Design 3 provides robust accessibility guidelines, clear component patterns, and established interaction models perfect for financial applications requiring clarity and reliability.
 
 **Key Principles**:
 - Accessibility-first for senior users (large touch targets, clear hierarchy, high contrast)

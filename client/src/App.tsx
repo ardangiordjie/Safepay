@@ -40,7 +40,7 @@ function App() {
             <div className="flex flex-col flex-1 overflow-hidden">
               <header className="flex items-center gap-4 p-4 border-b">
                 <SidebarTrigger data-testid="button-sidebar-toggle" />
-                <h1 className="text-xl font-semibold">Bill Payment Assistant</h1>
+                <h1 className="text-xl font-semibold">SafePay</h1>
               </header>
               <main className="flex-1 overflow-auto p-8">
                 <Router />
