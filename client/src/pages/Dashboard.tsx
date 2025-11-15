@@ -1,49 +1,149 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import DashboardMetrics from "@/components/DashboardMetrics";
 import UpcomingBillsList from "@/components/UpcomingBillsList";
 import FraudAlertBanner from "@/components/FraudAlertBanner";
 import PaymentApprovalModal from "@/components/PaymentApprovalModal";
-import { useRoute } from "wouter";
+import type { Payment, Bill } from "@shared/schema";
 
 export default function Dashboard() {
-  const [showFraudAlert, setShowFraudAlert] = useState(true);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
-  
-  const upcomingBills = [
-    {
-      id: "1",
-      payee: "City Electric Co.",
-      amount: 127.50,
-      dueDate: new Date(2025, 10, 20),
-      status: "scheduled" as const,
-    },
-    {
-      id: "2",
-      payee: "Sunset Apartments",
-      amount: 1850.00,
-      dueDate: new Date(2025, 11, 1),
-      status: "scheduled" as const,
-    },
-    {
-      id: "3",
-      payee: "Unknown Tech Services",
-      amount: 850.00,
-      dueDate: new Date(2025, 10, 25),
-      status: "requires_approval" as const,
-    },
-  ];
+  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
 
-  const flaggedPayment = {
-    payee: "Unknown Tech Services",
-    amount: 850.00,
-    dueDate: new Date(2025, 10, 25),
-    flagReason: "This payment is unusually high compared to your typical bills. Your average payment to this payee is $125, but this one is $850 - almost 7 times higher than normal. Additionally, this payee is not in your regular bill list.",
-  };
+  // Fetch dashboard stats
+  const { data: stats, isLoading: statsLoading, error: statsError } = useQuery<{
+    totalBills: number;
+    upcomingPayments: number;
+    flaggedTransactions: number;
+    completedThisMonth: number;
+  }>({
+    queryKey: ["/api/dashboard/stats"],
+  });
+
+  // Fetch bills
+  const { data: bills = [], isLoading: billsLoading } = useQuery<Bill[]>({
+    queryKey: ["/api/bills"],
+  });
+
+  // Fetch payments
+  const { data: payments = [], isLoading: paymentsLoading } = useQuery<Payment[]>({
+    queryKey: ["/api/payments"],
+  });
+
+  // Fetch fraud alerts
+  const { data: fraudAlerts = [], isLoading: alertsLoading } = useQuery<Array<{
+    id: string;
+    dismissed: boolean;
+    paymentId: string;
+    userId: string;
+    reason: string;
+    severity: string;
+  }>>({
+    queryKey: ["/api/fraud-alerts"],
+  });
+
+  // Approve payment mutation
+  const approvePayment = useMutation({
+    mutationFn: async (paymentId: string) =>
+      apiRequest("POST", `/api/payments/${paymentId}/approve`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/fraud-alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+    },
+  });
+
+  // Reject payment mutation
+  const rejectPayment = useMutation({
+    mutationFn: async (paymentId: string) =>
+      apiRequest("POST", `/api/payments/${paymentId}/reject`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/fraud-alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+    },
+  });
+
+  // Dismiss fraud alert mutation
+  const dismissAlert = useMutation({
+    mutationFn: async (alertId: string) =>
+      apiRequest("POST", `/api/fraud-alerts/${alertId}/dismiss`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/fraud-alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+    },
+  });
+
+  // Get upcoming bills/payments
+  const upcomingBills = bills
+    .filter((bill) => bill.status === "active")
+    .map((bill) => ({
+      id: bill.id,
+      payee: bill.payee,
+      amount: parseFloat(bill.amount),
+      dueDate: new Date(bill.nextDueDate),
+      status: "scheduled" as const,
+    }))
+    .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
+    .slice(0, 5);
+
+  // Get flagged payments
+  const flaggedPayments = payments.filter((p) => p.flagged && p.requiresApproval);
+  const activeFraudAlert = fraudAlerts.find((alert: any) => !alert.dismissed);
+  const flaggedPayment = flaggedPayments.length > 0 ? flaggedPayments[0] : null;
 
   const handleReviewAlert = () => {
-    setShowApprovalModal(true);
-    setShowFraudAlert(false);
+    if (flaggedPayment) {
+      setSelectedPayment(flaggedPayment);
+      setShowApprovalModal(true);
+      if (activeFraudAlert) {
+        dismissAlert.mutate(activeFraudAlert.id);
+      }
+    }
   };
+
+  const handleApprove = async () => {
+    if (selectedPayment) {
+      await approvePayment.mutateAsync(selectedPayment.id);
+      setShowApprovalModal(false);
+      setSelectedPayment(null);
+    }
+  };
+
+  const handleReject = async () => {
+    if (selectedPayment) {
+      await rejectPayment.mutateAsync(selectedPayment.id);
+      setShowApprovalModal(false);
+      setSelectedPayment(null);
+    }
+  };
+
+  const isLoading = statsLoading || billsLoading || paymentsLoading || alertsLoading;
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-4xl font-semibold mb-2">Dashboard</h1>
+          <p className="text-lg text-muted-foreground">Loading your dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (statsError) {
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-4xl font-semibold mb-2">Dashboard</h1>
+          <p className="text-lg text-destructive">
+            Unable to load dashboard data. Please try again later.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -54,38 +154,39 @@ export default function Dashboard() {
         </p>
       </div>
 
-      {showFraudAlert && (
+      {activeFraudAlert && flaggedPayment && (
         <FraudAlertBanner
           payee={flaggedPayment.payee}
-          amount={flaggedPayment.amount}
-          reason={flaggedPayment.flagReason}
+          amount={parseFloat(flaggedPayment.amount)}
+          reason={flaggedPayment.flagReason || "This payment has been flagged for review."}
           onReview={handleReviewAlert}
-          onDismiss={() => setShowFraudAlert(false)}
+          onDismiss={() => dismissAlert.mutate(activeFraudAlert.id)}
         />
       )}
 
       <DashboardMetrics
-        totalBills={8}
-        upcomingPayments={3}
-        flaggedTransactions={1}
-        completedThisMonth={5}
+        totalBills={stats?.totalBills || 0}
+        upcomingPayments={stats?.upcomingPayments || 0}
+        flaggedTransactions={stats?.flaggedTransactions || 0}
+        completedThisMonth={stats?.completedThisMonth || 0}
       />
 
       <UpcomingBillsList bills={upcomingBills} />
 
-      <PaymentApprovalModal
-        open={showApprovalModal}
-        onOpenChange={setShowApprovalModal}
-        payment={flaggedPayment}
-        onApprove={() => {
-          setShowApprovalModal(false);
-          console.log('Payment approved');
-        }}
-        onReject={() => {
-          setShowApprovalModal(false);
-          console.log('Payment rejected');
-        }}
-      />
+      {selectedPayment && (
+        <PaymentApprovalModal
+          open={showApprovalModal}
+          onOpenChange={setShowApprovalModal}
+          payment={{
+            payee: selectedPayment.payee,
+            amount: parseFloat(selectedPayment.amount),
+            dueDate: new Date(selectedPayment.scheduledDate),
+            flagReason: selectedPayment.flagReason || "",
+          }}
+          onApprove={handleApprove}
+          onReject={handleReject}
+        />
+      )}
     </div>
   );
 }

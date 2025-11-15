@@ -1,48 +1,103 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import ChatInterface, { type ChatMessage } from "@/components/ChatInterface";
 
 export default function Chat() {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "1",
-      role: "assistant",
-      content: "Hello! I'm your SafePay assistant. I can help you review your bills, confirm payments, and answer any questions you have. What would you like to know?",
-      timestamp: new Date(Date.now() - 60000),
-    },
-    {
-      id: "2",
-      role: "user",
-      content: "What bills do I have coming up this month?",
-      timestamp: new Date(Date.now() - 30000),
-    },
-    {
-      id: "3",
-      role: "assistant",
-      content: "You have 3 bills coming up this month: City Electric ($127.50 due Nov 20), Sunset Apartments rent ($1,850 due Dec 1), and Blue Cross Insurance ($285 due Nov 25). Would you like me to schedule any of these payments?",
-      timestamp: new Date(),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [initialized, setInitialized] = useState(false);
 
-  const handleSendMessage = (message: string) => {
+  // Fetch chat messages
+  const { data: chatMessages = [], isLoading } = useQuery<Array<{
+    id: string;
+    role: string;
+    content: string;
+    createdAt: string;
+  }>>({
+    queryKey: ["/api/chat/messages"],
+  });
+
+  // Update local messages when fetched data changes
+  // Only update after initial load completes
+  useEffect(() => {
+    if (!isLoading && !initialized) {
+      setMessages(
+        chatMessages.map((msg) => ({
+          id: msg.id,
+          role: msg.role as "user" | "assistant",
+          content: msg.content,
+          timestamp: new Date(msg.createdAt),
+        }))
+      );
+      setInitialized(true);
+    } else if (initialized && chatMessages.length > 0) {
+      // Update if we have server messages after initialization
+      setMessages(
+        chatMessages.map((msg) => ({
+          id: msg.id,
+          role: msg.role as "user" | "assistant",
+          content: msg.content,
+          timestamp: new Date(msg.createdAt),
+        }))
+      );
+    }
+  }, [chatMessages, isLoading, initialized]);
+
+  // Send message mutation
+  const sendMessage = useMutation({
+    mutationFn: async (content: string) => {
+      const res = await apiRequest("POST", "/api/chat/messages", { content });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      // Directly append the assistant's response from the server
+      if (data.assistantMessage) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: data.assistantMessage.id,
+            role: "assistant",
+            content: data.assistantMessage.content,
+            timestamp: new Date(data.assistantMessage.createdAt),
+          },
+        ]);
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/chat/messages"] });
+    },
+  });
+
+  const handleSendMessage = async (message: string) => {
+    // Optimistically add user message
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       role: "user",
       content: message,
       timestamp: new Date(),
     };
-    
-    setMessages([...messages, userMessage]);
+    setMessages((prev) => [...prev, userMessage]);
 
-    setTimeout(() => {
-      const assistantMessage: ChatMessage = {
+    try {
+      await sendMessage.mutateAsync(message);
+    } catch (error) {
+      console.error("Failed to send message:", error);
+      // Add error message to chat
+      const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: "I understand your question. In the full version of this app, I would use AI to provide helpful answers about your bills and payments. For now, this is a demonstration of the interface.",
+        content: "I'm having trouble responding right now. Please try again in a moment.",
         timestamp: new Date(),
       };
-      setMessages(prev => [...prev, assistantMessage]);
-    }, 1000);
+      setMessages((prev) => [...prev, errorMessage]);
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p className="text-lg text-muted-foreground">Loading conversation...</p>
+      </div>
+    );
+  }
 
   return <ChatInterface messages={messages} onSendMessage={handleSendMessage} />;
 }

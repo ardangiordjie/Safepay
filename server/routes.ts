@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertBillSchema, insertPaymentSchema, insertChatMessageSchema, insertUserSchema } from "@shared/schema";
 import { detectFraudulentPayment } from "./lib/fraudDetection";
-import { generateChatResponse } from "./lib/anthropic";
+import { generateChatResponse, analyzeFraudWithAI } from "./lib/anthropic";
 import { seedDemoData } from "./lib/seedData";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -123,11 +123,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         historicalPayments
       );
 
+      // If flagged, get AI-enhanced fraud explanation
+      let finalReason = fraudCheck.reason;
+      let finalSeverity = fraudCheck.severity;
+
+      if (fraudCheck.isFlagged) {
+        try {
+          const aiAnalysis = await analyzeFraudWithAI(
+            { payee: validatedData.payee, amount: validatedData.amount },
+            historicalPayments
+          );
+          finalReason = aiAnalysis.explanation;
+          finalSeverity = aiAnalysis.riskLevel;
+        } catch (error) {
+          console.error("AI fraud analysis failed, using heuristic result:", error);
+        }
+      }
+
       let payment = await storage.createPayment({
         ...validatedData,
         flagged: fraudCheck.isFlagged,
-        flagReason: fraudCheck.reason,
-        requiresApproval: fraudCheck.isFlagged && fraudCheck.severity !== "low",
+        flagReason: finalReason,
+        requiresApproval: fraudCheck.isFlagged && finalSeverity !== "low",
       });
 
       // Create fraud alert if flagged
@@ -135,8 +152,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createFraudAlert({
           paymentId: payment.id,
           userId: DEMO_USER_ID,
-          reason: fraudCheck.reason,
-          severity: fraudCheck.severity,
+          reason: finalReason,
+          severity: finalSeverity,
           dismissed: false,
         });
       }
@@ -162,15 +179,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/payments/:id/approve", async (req, res) => {
     try {
+      // Update the payment with completed status
       const payment = await storage.updatePayment(req.params.id, {
         requiresApproval: false,
         flagged: false,
         approvedBy: DEMO_USER_ID,
         approvedAt: new Date(),
+        status: "completed",
+        processedDate: new Date(),
       });
+      
       if (!payment) {
         return res.status(404).json({ error: "Payment not found" });
       }
+
+      // Dismiss related fraud alert after successful payment update
+      const fraudAlerts = await storage.getFraudAlertsByUser(DEMO_USER_ID);
+      const relatedAlert = fraudAlerts.find((alert: any) => alert.paymentId === payment.id && !alert.dismissed);
+      if (relatedAlert) {
+        await storage.dismissFraudAlert(relatedAlert.id);
+      }
+
       res.json(payment);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
@@ -179,12 +208,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/payments/:id/reject", async (req, res) => {
     try {
+      // Update the payment with cancelled status
       const payment = await storage.updatePayment(req.params.id, {
         status: "cancelled",
+        processedDate: new Date(),
       });
+      
       if (!payment) {
         return res.status(404).json({ error: "Payment not found" });
       }
+
+      // Dismiss related fraud alert after successful payment update
+      const fraudAlerts = await storage.getFraudAlertsByUser(DEMO_USER_ID);
+      const relatedAlert = fraudAlerts.find((alert: any) => alert.paymentId === payment.id && !alert.dismissed);
+      if (relatedAlert) {
+        await storage.dismissFraudAlert(relatedAlert.id);
+      }
+
       res.json(payment);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
