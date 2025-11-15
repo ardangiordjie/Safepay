@@ -6,6 +6,21 @@
 
 **Rationale**: SafePay is a utility-focused application prioritizing accessibility, trust, and ease of use for seniors and caregivers. Material Design 3 provides robust accessibility guidelines, clear component patterns, and established interaction models perfect for financial applications requiring clarity and reliability.
 
+## Color Palette
+
+SafePay uses a calming, accessible color scheme with deep purples and fresh greens:
+
+**Primary Colors:**
+- Deep Purple (#362C59) - Main brand color, used for primary actions and navigation
+- Dark Blue (#020659) - Supporting dark tone for depth
+
+**Accent Colors:**
+- Sage Green (#95A672) - Secondary actions and muted highlights
+- Light Yellow-Green (#DAF280) - Success states and positive feedback
+- Pale Yellow (#F2EB85) - Warnings and attention-drawing elements
+
+This palette combines professionalism (purple/blue) with approachability (green/yellow), creating a trustworthy yet friendly atmosphere suitable for seniors managing finances.
+
 **Key Principles**:
 - Accessibility-first for senior users (large touch targets, clear hierarchy, high contrast)
 - Trust through clarity and consistency
