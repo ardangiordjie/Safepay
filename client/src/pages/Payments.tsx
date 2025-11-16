@@ -1,64 +1,20 @@
-import PaymentHistoryTable, { type PaymentHistory } from "@/components/PaymentHistoryTable";
+import { useQuery } from "@tanstack/react-query";
+import PaymentHistoryTable from "@/components/PaymentHistoryTable";
+import { Loader2 } from "lucide-react";
+import type { Payment } from "@shared/schema";
 
 export default function Payments() {
-  const paymentHistory: PaymentHistory[] = [
-    {
-      id: "1",
-      date: new Date(2025, 10, 15),
-      payee: "Internet Service",
-      amount: 79.99,
-      status: "completed",
-    },
-    {
-      id: "2",
-      date: new Date(2025, 10, 1),
-      payee: "Sunset Apartments",
-      amount: 1850.00,
-      status: "completed",
-    },
-    {
-      id: "3",
-      date: new Date(2025, 9, 30),
-      payee: "Dr. Smith's Office",
-      amount: 150.00,
-      status: "completed",
-    },
-    {
-      id: "4",
-      date: new Date(2025, 9, 20),
-      payee: "City Electric Co.",
-      amount: 127.50,
-      status: "completed",
-    },
-    {
-      id: "5",
-      date: new Date(2025, 9, 18),
-      payee: "Water Utility",
-      amount: 45.30,
-      status: "completed",
-    },
-    {
-      id: "6",
-      date: new Date(2025, 9, 15),
-      payee: "Blue Cross Insurance",
-      amount: 285.00,
-      status: "completed",
-    },
-    {
-      id: "7",
-      date: new Date(2025, 9, 1),
-      payee: "Sunset Apartments",
-      amount: 1850.00,
-      status: "completed",
-    },
-    {
-      id: "8",
-      date: new Date(2025, 8, 20),
-      payee: "City Electric Co.",
-      amount: 132.75,
-      status: "completed",
-    },
-  ];
+  const { data: payments = [], isLoading } = useQuery<Payment[]>({
+    queryKey: ['/api/payments'],
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -69,7 +25,21 @@ export default function Payments() {
         </p>
       </div>
 
-      <PaymentHistoryTable payments={paymentHistory} />
+      {payments.length === 0 ? (
+        <div className="text-center py-16">
+          <h3 className="text-2xl font-semibold mb-4">No payments yet</h3>
+          <p className="text-lg text-muted-foreground">
+            Your payment history will appear here once you start making payments
+          </p>
+        </div>
+      ) : (
+        <PaymentHistoryTable 
+          payments={payments}
+          onViewDetails={(paymentId) => {
+            console.log('Viewing payment details:', paymentId);
+          }}
+        />
+      )}
     </div>
   );
 }

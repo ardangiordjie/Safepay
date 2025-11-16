@@ -1,18 +1,9 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import PaymentStatusBadge, { type PaymentStatus } from "./PaymentStatusBadge";
+import PaymentStatusBadge from "./PaymentStatusBadge";
 import { Building2, Calendar, DollarSign } from "lucide-react";
 import { format } from "date-fns";
-
-export interface Bill {
-  id: string;
-  payee: string;
-  amount: number;
-  dueDate: Date;
-  status: PaymentStatus;
-  category: "utility" | "rent" | "insurance" | "medical" | "other";
-  frequency: "one-time" | "weekly" | "monthly" | "quarterly" | "yearly";
-}
+import type { Bill } from "@shared/schema";
 
 interface BillCardProps {
   bill: Bill;
@@ -50,7 +41,7 @@ export default function BillCard({ bill, onPay, onViewDetails }: BillCardProps) 
           <div className="flex items-center gap-2">
             <DollarSign className="h-5 w-5 text-muted-foreground" />
             <span className="text-3xl font-bold" data-testid={`text-amount-${bill.id}`}>
-              ${bill.amount.toFixed(2)}
+              ${parseFloat(bill.amount).toFixed(2)}
             </span>
           </div>
         </div>
@@ -59,30 +50,27 @@ export default function BillCard({ bill, onPay, onViewDetails }: BillCardProps) 
           <Calendar className="h-4 w-4 text-muted-foreground" />
           <span className="text-muted-foreground">Due:</span>
           <span className="font-medium" data-testid={`text-due-date-${bill.id}`}>
-            {format(bill.dueDate, "MMM d, yyyy")}
+            {format(new Date(bill.nextDueDate), "MMM d, yyyy")}
           </span>
         </div>
 
         <div className="flex gap-2 pt-2">
-          {bill.status === "scheduled" || bill.status === "flagged" || bill.status === "requires_approval" ? (
-            <Button 
-              className="flex-1 h-12 text-lg" 
-              onClick={handlePay}
-              variant={bill.status === "flagged" ? "destructive" : "default"}
-              data-testid={`button-pay-${bill.id}`}
-            >
-              {bill.status === "requires_approval" ? "Review Payment" : "Pay Now"}
-            </Button>
-          ) : (
-            <Button 
-              className="flex-1 h-12 text-lg" 
-              variant="secondary" 
-              onClick={handleViewDetails}
-              data-testid={`button-view-details-${bill.id}`}
-            >
-              View Details
-            </Button>
-          )}
+          <Button 
+            className="flex-1 h-12 text-lg" 
+            onClick={handlePay}
+            variant={bill.status === "active" ? "default" : "default"}
+            data-testid={`button-pay-${bill.id}`}
+          >
+            Pay Now
+          </Button>
+          <Button 
+            className="flex-1 h-12 text-lg" 
+            variant="secondary" 
+            onClick={handleViewDetails}
+            data-testid={`button-view-details-${bill.id}`}
+          >
+            View Details
+          </Button>
         </div>
       </CardContent>
     </Card>

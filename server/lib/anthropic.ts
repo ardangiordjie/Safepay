@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { type Bill, type Payment } from "@shared/schema";
 
 const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
 interface ChatContext {

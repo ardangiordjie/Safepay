@@ -7,20 +7,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import PaymentStatusBadge, { type PaymentStatus } from "./PaymentStatusBadge";
+import PaymentStatusBadge from "./PaymentStatusBadge";
 import { format } from "date-fns";
 import { Eye } from "lucide-react";
-
-export interface PaymentHistory {
-  id: string;
-  date: Date;
-  payee: string;
-  amount: number;
-  status: PaymentStatus;
-}
+import type { Payment } from "@shared/schema";
 
 interface PaymentHistoryTableProps {
-  payments: PaymentHistory[];
+  payments: Payment[];
   onViewDetails?: (paymentId: string) => void;
 }
 
@@ -53,13 +46,13 @@ export default function PaymentHistoryTable({ payments, onViewDetails }: Payment
             payments.map((payment) => (
               <TableRow key={payment.id} className="h-16" data-testid={`row-payment-${payment.id}`}>
                 <TableCell className="font-medium" data-testid={`text-date-${payment.id}`}>
-                  {format(payment.date, "MMM d, yyyy")}
+                  {format(new Date(payment.scheduledDate), "MMM d, yyyy")}
                 </TableCell>
                 <TableCell className="text-lg" data-testid={`text-payee-${payment.id}`}>
                   {payment.payee}
                 </TableCell>
                 <TableCell className="text-right text-lg font-semibold" data-testid={`text-amount-${payment.id}`}>
-                  ${payment.amount.toFixed(2)}
+                  ${parseFloat(payment.amount).toFixed(2)}
                 </TableCell>
                 <TableCell>
                   <PaymentStatusBadge status={payment.status} />

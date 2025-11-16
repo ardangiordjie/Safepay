@@ -1,48 +1,77 @@
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Clock, AlertCircle, XCircle, Shield, UserCheck } from "lucide-react";
+import { CheckCircle2, Clock, AlertCircle, XCircle, Shield, UserCheck, FileText } from "lucide-react";
 
-export type PaymentStatus = "scheduled" | "processing" | "completed" | "failed" | "flagged" | "requires_approval";
+export type PaymentStatus = "scheduled" | "processing" | "completed" | "failed" | "flagged" | "requires_approval" | "active" | "cancelled" | "pending" | "approved" | "rejected";
 
 interface PaymentStatusBadgeProps {
-  status: PaymentStatus;
+  status: string;
   className?: string;
 }
 
-const statusConfig = {
+const statusConfig: Record<string, { label: string; icon: any; variant: "default" | "secondary" | "destructive" }> = {
+  active: {
+    label: "Active",
+    icon: Clock,
+    variant: "default",
+  },
   scheduled: {
     label: "Scheduled",
     icon: Clock,
-    variant: "secondary" as const,
+    variant: "secondary",
   },
   processing: {
     label: "Processing",
     icon: Clock,
-    variant: "secondary" as const,
+    variant: "secondary",
   },
   completed: {
     label: "Completed",
     icon: CheckCircle2,
-    variant: "default" as const,
+    variant: "default",
   },
   failed: {
     label: "Failed",
     icon: XCircle,
-    variant: "destructive" as const,
+    variant: "destructive",
   },
   flagged: {
     label: "Flagged",
     icon: Shield,
-    variant: "destructive" as const,
+    variant: "destructive",
   },
   requires_approval: {
     label: "Requires Approval",
     icon: UserCheck,
-    variant: "secondary" as const,
+    variant: "secondary",
+  },
+  pending: {
+    label: "Pending",
+    icon: Clock,
+    variant: "secondary",
+  },
+  approved: {
+    label: "Approved",
+    icon: CheckCircle2,
+    variant: "default",
+  },
+  rejected: {
+    label: "Rejected",
+    icon: XCircle,
+    variant: "destructive",
+  },
+  cancelled: {
+    label: "Cancelled",
+    icon: XCircle,
+    variant: "secondary",
   },
 };
 
 export default function PaymentStatusBadge({ status, className }: PaymentStatusBadgeProps) {
-  const config = statusConfig[status];
+  const config = statusConfig[status] || {
+    label: status,
+    icon: FileText,
+    variant: "secondary" as const,
+  };
   const Icon = config.icon;
 
   return (
