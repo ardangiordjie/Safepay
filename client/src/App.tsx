@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
 import Bills from "@/pages/Bills";
@@ -14,17 +15,33 @@ import Chat from "@/pages/Chat";
 import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
 
-function ProtectedRoutes() {
-  return (
-    <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/bills" component={Bills} />
-      <Route path="/payments" component={Payments} />
-      <Route path="/chat" component={Chat} />
-      <Route path="/settings" component={Settings} />
-      <Route component={NotFound} />
-    </Switch>
-  );
+function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [location] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      window.location.href = `/api/login`;
+    }
+  }, [isAuthenticated, isLoading, location]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-lg text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-lg text-muted-foreground">Redirecting to sign in...</div>
+      </div>
+    );
+  }
+
+  return <Component />;
 }
 
 function App() {
@@ -36,17 +53,20 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AuthenticatedApp sidebarStyle={sidebarStyle} />
+        <AppLayout sidebarStyle={sidebarStyle} />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );
 }
 
-function AuthenticatedApp({ sidebarStyle }: { sidebarStyle: Record<string, string> }) {
+function AppLayout({ sidebarStyle }: { sidebarStyle: Record<string, string> }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const [location] = useLocation();
 
-  if (isLoading) {
+  const isPublicRoute = location === "/";
+
+  if (isLoading && !isPublicRoute) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-lg text-muted-foreground">Loading...</div>
@@ -54,8 +74,12 @@ function AuthenticatedApp({ sidebarStyle }: { sidebarStyle: Record<string, strin
     );
   }
 
-  if (!isAuthenticated) {
-    return <Landing />;
+  if (!isAuthenticated && isPublicRoute) {
+    return (
+      <Switch>
+        <Route path="/" component={Landing} />
+      </Switch>
+    );
   }
 
   return (
@@ -68,7 +92,24 @@ function AuthenticatedApp({ sidebarStyle }: { sidebarStyle: Record<string, strin
             <h1 className="text-xl font-semibold">SafePay</h1>
           </header>
           <main className="flex-1 overflow-auto p-8">
-            <ProtectedRoutes />
+            <Switch>
+              <Route path="/">
+                {() => <ProtectedRoute component={Dashboard} />}
+              </Route>
+              <Route path="/bills">
+                {() => <ProtectedRoute component={Bills} />}
+              </Route>
+              <Route path="/payments">
+                {() => <ProtectedRoute component={Payments} />}
+              </Route>
+              <Route path="/chat">
+                {() => <ProtectedRoute component={Chat} />}
+              </Route>
+              <Route path="/settings">
+                {() => <ProtectedRoute component={Settings} />}
+              </Route>
+              <Route component={NotFound} />
+            </Switch>
           </main>
         </div>
       </div>
