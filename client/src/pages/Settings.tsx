@@ -4,13 +4,25 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import type { User } from "@shared/schema";
+import { LogOut } from "lucide-react";
 
 export default function Settings() {
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [paymentReminders, setPaymentReminders] = useState(true);
   const [fraudAlerts, setFraudAlerts] = useState(true);
+  const { user } = useAuth();
+
+  const typedUser = user as User | undefined;
+  const userInitials = typedUser?.firstName && typedUser?.lastName
+    ? `${typedUser.firstName[0]}${typedUser.lastName[0]}`
+    : "U";
+  const fullName = typedUser?.firstName && typedUser?.lastName
+    ? `${typedUser.firstName} ${typedUser.lastName}`
+    : "User";
 
   return (
     <div className="space-y-8 max-w-4xl">
@@ -25,39 +37,85 @@ export default function Settings() {
         <CardHeader>
           <CardTitle className="text-2xl">Profile Information</CardTitle>
           <CardDescription className="text-base">
-            Update your personal information
+            Your account information from Replit Auth
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex items-center gap-6">
             <Avatar className="h-20 w-20">
-              <AvatarFallback className="text-2xl">MA</AvatarFallback>
+              {typedUser?.profileImageUrl && (
+                <AvatarImage src={typedUser.profileImageUrl} alt={fullName} />
+              )}
+              <AvatarFallback className="text-2xl">{userInitials}</AvatarFallback>
             </Avatar>
-            <Button variant="outline" className="h-12 text-lg" data-testid="button-change-photo">
-              Change Photo
-            </Button>
+            <div>
+              <h3 className="text-lg font-semibold">{fullName}</h3>
+              <p className="text-sm text-muted-foreground">{typedUser?.email}</p>
+              <p className="text-sm text-muted-foreground">
+                {typedUser?.role === "caregiver" ? "Caregiver Account" : "Senior Account"}
+              </p>
+            </div>
           </div>
 
           <div className="grid gap-4">
             <div className="space-y-2">
               <Label htmlFor="name" className="text-base">Full Name</Label>
-              <Input id="name" defaultValue="Margaret Anderson" className="h-14 text-lg" data-testid="input-name" />
+              <Input 
+                id="name" 
+                value={fullName} 
+                className="h-14 text-lg" 
+                disabled 
+                data-testid="input-name" 
+              />
+              <p className="text-xs text-muted-foreground">
+                Managed by Replit Auth. Update in your Replit profile.
+              </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="email" className="text-base">Email</Label>
-              <Input id="email" type="email" defaultValue="margaret@example.com" className="h-14 text-lg" data-testid="input-email" />
+              <Input 
+                id="email" 
+                type="email" 
+                value={typedUser?.email || ""} 
+                className="h-14 text-lg" 
+                disabled 
+                data-testid="input-email" 
+              />
+              <p className="text-xs text-muted-foreground">
+                Managed by Replit Auth. Update in your Replit profile.
+              </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="phone" className="text-base">Phone Number</Label>
-              <Input id="phone" type="tel" defaultValue="(555) 123-4567" className="h-14 text-lg" data-testid="input-phone" />
+              <Input 
+                id="phone" 
+                type="tel" 
+                value={typedUser?.phone || ""} 
+                placeholder="Add phone number" 
+                className="h-14 text-lg" 
+                data-testid="input-phone" 
+              />
             </div>
           </div>
 
-          <Button className="h-12 text-lg px-6" data-testid="button-save-profile">
-            Save Changes
-          </Button>
+          <div className="flex gap-3">
+            <Button className="h-12 text-lg px-6" data-testid="button-save-profile">
+              Save Changes
+            </Button>
+            <Button 
+              variant="outline" 
+              className="h-12 text-lg px-6" 
+              asChild 
+              data-testid="button-logout-settings"
+            >
+              <a href="/api/logout">
+                <LogOut className="h-4 w-4 mr-2" />
+                Sign Out
+              </a>
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

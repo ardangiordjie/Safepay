@@ -4,40 +4,37 @@ import { storage } from "./storage";
 import { insertBillSchema, insertPaymentSchema, insertChatMessageSchema, insertUserSchema } from "@shared/schema";
 import { detectFraudulentPayment } from "./lib/fraudDetection";
 import { generateChatResponse, analyzeFraudWithAI } from "./lib/anthropic";
-import { seedDemoData } from "./lib/seedData";
+import { setupAuth, isAuthenticated } from "./replitAuth";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Demo user ID (in a real app, this would come from authentication)
-  const DEMO_USER_ID = "demo-user";
+  await setupAuth(app);
 
-  // Initialize demo user and seed data if not exists
-  (async () => {
-    const existingUser = await storage.getUser(DEMO_USER_ID);
-    if (!existingUser) {
-      await storage.createUser({
-        name: "Margaret Anderson",
-        email: "margaret@example.com",
-        phone: "(555) 123-4567",
-        role: "senior",
-        caregiverId: null,
-      });
-      await seedDemoData(DEMO_USER_ID);
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
     }
-  })();
+  });
 
   // User routes
-  app.get("/api/user", async (req, res) => {
-    const user = await storage.getUser(DEMO_USER_ID);
+  app.get("/api/user", isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.claims.sub;
+    const user = await storage.getUser(userId);
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
     res.json(user);
   });
 
-  app.patch("/api/user", async (req, res) => {
+  app.patch("/api/user", isAuthenticated, async (req, res) => {
     try {
+      const userId = (req as any).user.claims.sub;
       const updates = req.body;
-      const user = await storage.updateUser(DEMO_USER_ID, updates);
+      const user = await storage.updateUser(userId, updates);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -48,12 +45,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Bill routes
-  app.get("/api/bills", async (req, res) => {
-    const bills = await storage.getBillsByUser(DEMO_USER_ID);
+  app.get("/api/bills", isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.claims.sub;
+    const bills = await storage.getBillsByUser(userId);
     res.json(bills);
   });
 
-  app.get("/api/bills/:id", async (req, res) => {
+  app.get("/api/bills/:id", isAuthenticated, async (req, res) => {
     const bill = await storage.getBill(req.params.id);
     if (!bill) {
       return res.status(404).json({ error: "Bill not found" });
@@ -61,11 +59,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(bill);
   });
 
-  app.post("/api/bills", async (req, res) => {
+  app.post("/api/bills", isAuthenticated, async (req, res) => {
     try {
+      const userId = (req as any).user.claims.sub;
       const validatedData = insertBillSchema.parse({
         ...req.body,
-        userId: DEMO_USER_ID,
+        userId: userId,
       });
       const bill = await storage.createBill(validatedData);
       res.status(201).json(bill);
@@ -74,7 +73,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/bills/:id", async (req, res) => {
+  app.patch("/api/bills/:id", isAuthenticated, async (req, res) => {
     try {
       const updates = req.body;
       const bill = await storage.updateBill(req.params.id, updates);
@@ -87,7 +86,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/bills/:id", async (req, res) => {
+  app.delete("/api/bills/:id", isAuthenticated, async (req, res) => {
     const success = await storage.deleteBill(req.params.id);
     if (!success) {
       return res.status(404).json({ error: "Bill not found" });
@@ -96,12 +95,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Payment routes
-  app.get("/api/payments", async (req, res) => {
-    const payments = await storage.getPaymentsByUser(DEMO_USER_ID);
+  app.get("/api/payments", isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.claims.sub;
+    const payments = await storage.getPaymentsByUser(userId);
     res.json(payments);
   });
 
-  app.get("/api/payments/:id", async (req, res) => {
+  app.get("/api/payments/:id", isAuthenticated, async (req, res) => {
     const payment = await storage.getPayment(req.params.id);
     if (!payment) {
       return res.status(404).json({ error: "Payment not found" });
@@ -109,15 +109,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(payment);
   });
 
-  app.post("/api/payments", async (req, res) => {
+  app.post("/api/payments", isAuthenticated, async (req, res) => {
     try {
+      const userId = (req as any).user.claims.sub;
       const validatedData = insertPaymentSchema.parse({
         ...req.body,
-        userId: DEMO_USER_ID,
+        userId: userId,
       });
 
       // Check for fraud before creating payment
-      const historicalPayments = await storage.getPaymentsByUser(DEMO_USER_ID);
+      const historicalPayments = await storage.getPaymentsByUser(userId);
       const fraudCheck = await detectFraudulentPayment(
         { payee: validatedData.payee, amount: validatedData.amount },
         historicalPayments
@@ -151,7 +152,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (fraudCheck.isFlagged) {
         await storage.createFraudAlert({
           paymentId: payment.id,
-          userId: DEMO_USER_ID,
+          userId: userId,
           reason: finalReason,
           severity: finalSeverity,
           dismissed: false,
@@ -164,7 +165,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/payments/:id", async (req, res) => {
+  app.patch("/api/payments/:id", isAuthenticated, async (req, res) => {
     try {
       const updates = req.body;
       const payment = await storage.updatePayment(req.params.id, updates);
@@ -177,13 +178,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/payments/:id/approve", async (req, res) => {
+  app.post("/api/payments/:id/approve", isAuthenticated, async (req, res) => {
     try {
+      const userId = (req as any).user.claims.sub;
       // Update the payment with completed status
       const payment = await storage.updatePayment(req.params.id, {
         requiresApproval: false,
         flagged: false,
-        approvedBy: DEMO_USER_ID,
+        approvedBy: userId,
         approvedAt: new Date(),
         status: "completed",
         processedDate: new Date(),
@@ -194,7 +196,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Dismiss related fraud alert after successful payment update
-      const fraudAlerts = await storage.getFraudAlertsByUser(DEMO_USER_ID);
+      const fraudAlerts = await storage.getFraudAlertsByUser(userId);
       const relatedAlert = fraudAlerts.find((alert: any) => alert.paymentId === payment.id && !alert.dismissed);
       if (relatedAlert) {
         await storage.dismissFraudAlert(relatedAlert.id);
@@ -206,8 +208,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/payments/:id/reject", async (req, res) => {
+  app.post("/api/payments/:id/reject", isAuthenticated, async (req, res) => {
     try {
+      const userId = (req as any).user.claims.sub;
       // Update the payment with cancelled status
       const payment = await storage.updatePayment(req.params.id, {
         status: "cancelled",
@@ -219,7 +222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Dismiss related fraud alert after successful payment update
-      const fraudAlerts = await storage.getFraudAlertsByUser(DEMO_USER_ID);
+      const fraudAlerts = await storage.getFraudAlertsByUser(userId);
       const relatedAlert = fraudAlerts.find((alert: any) => alert.paymentId === payment.id && !alert.dismissed);
       if (relatedAlert) {
         await storage.dismissFraudAlert(relatedAlert.id);
@@ -232,35 +235,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Chat routes
-  app.get("/api/chat/messages", async (req, res) => {
-    const messages = await storage.getChatMessagesByUser(DEMO_USER_ID);
+  app.get("/api/chat/messages", isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.claims.sub;
+    const messages = await storage.getChatMessagesByUser(userId);
     res.json(messages);
   });
 
-  app.post("/api/chat/messages", async (req, res) => {
+  app.post("/api/chat/messages", isAuthenticated, async (req, res) => {
     try {
+      const userId = (req as any).user.claims.sub;
       const { content } = req.body;
       
       // Save user message
       const userMessage = await storage.createChatMessage({
-        userId: DEMO_USER_ID,
+        userId: userId,
         role: "user",
         content,
       });
 
       // Get context for AI
-      const bills = await storage.getBillsByUser(DEMO_USER_ID);
-      const payments = await storage.getPaymentsByUser(DEMO_USER_ID);
-      const user = await storage.getUser(DEMO_USER_ID);
-      const conversationHistory = await storage.getChatMessagesByUser(DEMO_USER_ID);
+      const bills = await storage.getBillsByUser(userId);
+      const payments = await storage.getPaymentsByUser(userId);
+      const user = await storage.getUser(userId);
+      const conversationHistory = await storage.getChatMessagesByUser(userId);
 
       // Generate AI response
+      const userName = user?.firstName || user?.email || "there";
       const aiResponse = await generateChatResponse(
         content,
         {
           bills,
           payments,
-          userName: user?.name || "there",
+          userName,
         },
         conversationHistory.slice(-10).map((msg) => ({
           role: msg.role as "user" | "assistant",
@@ -270,7 +276,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Save AI response
       const assistantMessage = await storage.createChatMessage({
-        userId: DEMO_USER_ID,
+        userId: userId,
         role: "assistant",
         content: aiResponse,
       });
@@ -285,12 +291,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Fraud alert routes
-  app.get("/api/fraud-alerts", async (req, res) => {
-    const alerts = await storage.getFraudAlertsByUser(DEMO_USER_ID);
+  app.get("/api/fraud-alerts", isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.claims.sub;
+    const alerts = await storage.getFraudAlertsByUser(userId);
     res.json(alerts);
   });
 
-  app.post("/api/fraud-alerts/:id/dismiss", async (req, res) => {
+  app.post("/api/fraud-alerts/:id/dismiss", isAuthenticated, async (req, res) => {
     const success = await storage.dismissFraudAlert(req.params.id);
     if (!success) {
       return res.status(404).json({ error: "Fraud alert not found" });
@@ -299,10 +306,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Dashboard stats
-  app.get("/api/dashboard/stats", async (req, res) => {
-    const bills = await storage.getBillsByUser(DEMO_USER_ID);
-    const payments = await storage.getPaymentsByUser(DEMO_USER_ID);
-    const fraudAlerts = await storage.getFraudAlertsByUser(DEMO_USER_ID);
+  app.get("/api/dashboard/stats", isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.claims.sub;
+    const bills = await storage.getBillsByUser(userId);
+    const payments = await storage.getPaymentsByUser(userId);
+    const fraudAlerts = await storage.getFraudAlertsByUser(userId);
 
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);

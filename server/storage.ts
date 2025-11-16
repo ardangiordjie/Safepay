@@ -1,5 +1,6 @@
 import {
   type User,
+  type UpsertUser,
   type InsertUser,
   type Bill,
   type InsertBill,
@@ -18,6 +19,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
 
   // Bill methods
   getBill(id: string): Promise<Bill | undefined>;
@@ -72,12 +74,15 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const user: User = {
       id,
-      name: insertUser.name,
-      email: insertUser.email,
+      email: insertUser.email ?? null,
+      firstName: insertUser.firstName ?? null,
+      lastName: insertUser.lastName ?? null,
+      profileImageUrl: insertUser.profileImageUrl ?? null,
       phone: insertUser.phone ?? null,
       role: insertUser.role ?? "senior",
       caregiverId: insertUser.caregiverId ?? null,
       createdAt: new Date(),
+      updatedAt: new Date(),
     };
     this.users.set(id, user);
     return user;
@@ -86,9 +91,45 @@ export class MemStorage implements IStorage {
   async updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined> {
     const user = this.users.get(id);
     if (!user) return undefined;
-    const updated = { ...user, ...updates };
+    const updated = { ...user, ...updates, updatedAt: new Date() };
     this.users.set(id, updated);
     return updated;
+  }
+
+  async upsertUser(upsertData: UpsertUser): Promise<User> {
+    const existingUser = upsertData.id ? this.users.get(upsertData.id) : undefined;
+    
+    if (existingUser) {
+      const updated: User = {
+        ...existingUser,
+        email: upsertData.email ?? existingUser.email,
+        firstName: upsertData.firstName ?? existingUser.firstName,
+        lastName: upsertData.lastName ?? existingUser.lastName,
+        profileImageUrl: upsertData.profileImageUrl ?? existingUser.profileImageUrl,
+        phone: upsertData.phone ?? existingUser.phone,
+        role: upsertData.role ?? existingUser.role,
+        caregiverId: upsertData.caregiverId ?? existingUser.caregiverId,
+        updatedAt: new Date(),
+      };
+      this.users.set(existingUser.id, updated);
+      return updated;
+    }
+    
+    const id = upsertData.id || randomUUID();
+    const user: User = {
+      id,
+      email: upsertData.email ?? null,
+      firstName: upsertData.firstName ?? null,
+      lastName: upsertData.lastName ?? null,
+      profileImageUrl: upsertData.profileImageUrl ?? null,
+      phone: upsertData.phone ?? null,
+      role: upsertData.role ?? "senior",
+      caregiverId: upsertData.caregiverId ?? null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.users.set(id, user);
+    return user;
   }
 
   // Bill methods

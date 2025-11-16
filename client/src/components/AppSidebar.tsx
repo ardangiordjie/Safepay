@@ -9,12 +9,15 @@ import {
   SidebarMenuItem,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, FileText, DollarSign, MessageSquare, Settings, Users } from "lucide-react";
+import { LayoutDashboard, FileText, DollarSign, MessageSquare, Settings, Users, LogOut } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import type { User } from "@shared/schema";
 
 const menuItems = [
   {
@@ -47,11 +50,20 @@ const menuItems = [
 export function AppSidebar() {
   const [location] = useLocation();
   const [caregiverMode, setCaregiverMode] = useState(false);
+  const { user } = useAuth();
 
   const handleCaregiverToggle = (checked: boolean) => {
     console.log('Caregiver mode:', checked);
     setCaregiverMode(checked);
   };
+
+  const typedUser = user as User | undefined;
+  const userInitials = typedUser?.firstName && typedUser?.lastName
+    ? `${typedUser.firstName[0]}${typedUser.lastName[0]}`
+    : "U";
+  const userName = typedUser?.firstName 
+    ? `${typedUser.firstName} ${typedUser.lastName?.[0] || ""}.`
+    : "User";
 
   return (
     <Sidebar>
@@ -60,11 +72,16 @@ export function AppSidebar() {
           <SidebarGroupLabel className="text-lg px-4 py-3">
             <div className="flex items-center gap-2">
               <Avatar className="h-8 w-8">
-                <AvatarFallback>MA</AvatarFallback>
+                {typedUser?.profileImageUrl && (
+                  <AvatarImage src={typedUser.profileImageUrl} alt={userName} />
+                )}
+                <AvatarFallback>{userInitials}</AvatarFallback>
               </Avatar>
               <div>
-                <div className="font-semibold">Margaret A.</div>
-                <div className="text-xs text-muted-foreground">Senior Account</div>
+                <div className="font-semibold">{userName}</div>
+                <div className="text-xs text-muted-foreground">
+                  {typedUser?.role === "caregiver" ? "Caregiver" : "Senior Account"}
+                </div>
               </div>
             </div>
           </SidebarGroupLabel>
@@ -89,7 +106,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="p-4 border-t">
+      <SidebarFooter className="p-4 border-t space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-muted-foreground" />
@@ -104,6 +121,17 @@ export function AppSidebar() {
             data-testid="switch-caregiver-mode"
           />
         </div>
+        <Button 
+          variant="outline" 
+          className="w-full" 
+          asChild
+          data-testid="button-logout"
+        >
+          <a href="/api/logout">
+            <LogOut className="h-4 w-4 mr-2" />
+            Sign Out
+          </a>
+        </Button>
       </SidebarFooter>
     </Sidebar>
   );
