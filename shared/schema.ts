@@ -32,8 +32,14 @@ export const insertUserSchema = createInsertSchema(users).omit({
   updatedAt: true,
 });
 
+export const updateUserProfileSchema = z.object({
+  phone: z.string().optional(),
+  role: z.enum(["senior", "caregiver"]).optional(),
+});
+
 export type UpsertUser = typeof users.$inferInsert;
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpdateUserProfile = z.infer<typeof updateUserProfileSchema>;
 export type User = typeof users.$inferSelect;
 
 export const bills = pgTable("bills", {

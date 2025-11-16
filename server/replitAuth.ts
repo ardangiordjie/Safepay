@@ -7,6 +7,12 @@ import memoize from "memoizee";
 import connectPg from "connect-pg-simple";
 import { storage } from "./storage";
 
+declare module "express-session" {
+  interface SessionData {
+    returnTo?: string;
+  }
+}
+
 const getOidcConfig = memoize(
   async () => {
     return await client.discovery(
@@ -100,6 +106,12 @@ export async function setupAuth(app: Express) {
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
   app.get("/api/login", (req, res, next) => {
+    if (req.query.returnTo && typeof req.query.returnTo === 'string') {
+      const decodedReturnTo = decodeURIComponent(req.query.returnTo);
+      if (decodedReturnTo.startsWith('/') && !decodedReturnTo.startsWith('//')) {
+        req.session.returnTo = decodedReturnTo;
+      }
+    }
     ensureStrategy(req.hostname);
     passport.authenticate(`replitauth:${req.hostname}`, {
       prompt: "login consent",

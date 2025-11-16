@@ -5,8 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import type { User } from "@shared/schema";
 import { LogOut } from "lucide-react";
 
@@ -15,14 +19,43 @@ export default function Settings() {
   const [paymentReminders, setPaymentReminders] = useState(true);
   const [fraudAlerts, setFraudAlerts] = useState(true);
   const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const typedUser = user as User | undefined;
+  const [phone, setPhone] = useState(typedUser?.phone || "");
+  const [role, setRole] = useState(typedUser?.role || "senior");
+
   const userInitials = typedUser?.firstName && typedUser?.lastName
     ? `${typedUser.firstName[0]}${typedUser.lastName[0]}`
     : "U";
   const fullName = typedUser?.firstName && typedUser?.lastName
     ? `${typedUser.firstName} ${typedUser.lastName}`
     : "User";
+
+  const updateProfileMutation = useMutation({
+    mutationFn: async (updates: { phone?: string; role?: string }) => {
+      await apiRequest("PATCH", "/api/user", updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({
+        title: "Profile updated",
+        description: "Your changes have been saved successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update profile. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSaveProfile = () => {
+    updateProfileMutation.mutate({ phone, role });
+  };
 
   return (
     <div className="space-y-8 max-w-4xl">
@@ -92,17 +125,43 @@ export default function Settings() {
               <Input 
                 id="phone" 
                 type="tel" 
-                value={typedUser?.phone || ""} 
+                value={phone} 
+                onChange={(e) => setPhone(e.target.value)}
                 placeholder="Add phone number" 
                 className="h-14 text-lg" 
                 data-testid="input-phone" 
               />
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="role" className="text-base">Account Type</Label>
+              <Select value={role} onValueChange={setRole}>
+                <SelectTrigger className="h-14 text-lg" data-testid="select-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="senior" data-testid="option-senior">
+                    Senior - I manage my own bills
+                  </SelectItem>
+                  <SelectItem value="caregiver" data-testid="option-caregiver">
+                    Caregiver - I help others with their bills
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Choose your account type to personalize your experience
+              </p>
+            </div>
           </div>
 
           <div className="flex gap-3">
-            <Button className="h-12 text-lg px-6" data-testid="button-save-profile">
-              Save Changes
+            <Button 
+              className="h-12 text-lg px-6" 
+              onClick={handleSaveProfile}
+              disabled={updateProfileMutation.isPending}
+              data-testid="button-save-profile"
+            >
+              {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
             <Button 
               variant="outline" 

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertBillSchema, insertPaymentSchema, insertChatMessageSchema, insertUserSchema } from "@shared/schema";
+import { insertBillSchema, insertPaymentSchema, insertChatMessageSchema, insertUserSchema, updateUserProfileSchema } from "@shared/schema";
 import { detectFraudulentPayment } from "./lib/fraudDetection";
 import { generateChatResponse, analyzeFraudWithAI } from "./lib/anthropic";
 import { setupAuth, isAuthenticated } from "./replitAuth";
@@ -33,8 +33,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/user", isAuthenticated, async (req, res) => {
     try {
       const userId = (req as any).user.claims.sub;
-      const updates = req.body;
-      const user = await storage.updateUser(userId, updates);
+      const validatedUpdates = updateUserProfileSchema.parse(req.body);
+      const user = await storage.updateUser(userId, validatedUpdates);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }

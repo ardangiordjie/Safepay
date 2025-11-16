@@ -21,7 +21,8 @@ function ProtectedRoute({ component: Component }: { component: () => JSX.Element
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      window.location.href = `/api/login`;
+      const returnTo = encodeURIComponent(location);
+      window.location.href = `/api/login?returnTo=${returnTo}`;
     }
   }, [isAuthenticated, isLoading, location]);
 
@@ -66,7 +67,7 @@ function AppLayout({ sidebarStyle }: { sidebarStyle: Record<string, string> }) {
 
   const isPublicRoute = location === "/";
 
-  if (isLoading && !isPublicRoute) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-lg text-muted-foreground">Loading...</div>
@@ -82,6 +83,26 @@ function AppLayout({ sidebarStyle }: { sidebarStyle: Record<string, string> }) {
     );
   }
 
+  if (!isAuthenticated) {
+    return (
+      <Switch>
+        <Route path="/bills">
+          {() => <ProtectedRoute component={Bills} />}
+        </Route>
+        <Route path="/payments">
+          {() => <ProtectedRoute component={Payments} />}
+        </Route>
+        <Route path="/chat">
+          {() => <ProtectedRoute component={Chat} />}
+        </Route>
+        <Route path="/settings">
+          {() => <ProtectedRoute component={Settings} />}
+        </Route>
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
   return (
     <SidebarProvider style={sidebarStyle as React.CSSProperties}>
       <div className="flex h-screen w-full">
@@ -93,21 +114,11 @@ function AppLayout({ sidebarStyle }: { sidebarStyle: Record<string, string> }) {
           </header>
           <main className="flex-1 overflow-auto p-8">
             <Switch>
-              <Route path="/">
-                {() => <ProtectedRoute component={Dashboard} />}
-              </Route>
-              <Route path="/bills">
-                {() => <ProtectedRoute component={Bills} />}
-              </Route>
-              <Route path="/payments">
-                {() => <ProtectedRoute component={Payments} />}
-              </Route>
-              <Route path="/chat">
-                {() => <ProtectedRoute component={Chat} />}
-              </Route>
-              <Route path="/settings">
-                {() => <ProtectedRoute component={Settings} />}
-              </Route>
+              <Route path="/" component={Dashboard} />
+              <Route path="/bills" component={Bills} />
+              <Route path="/payments" component={Payments} />
+              <Route path="/chat" component={Chat} />
+              <Route path="/settings" component={Settings} />
               <Route component={NotFound} />
             </Switch>
           </main>
