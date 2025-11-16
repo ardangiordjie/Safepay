@@ -172,18 +172,185 @@ SafePay is a senior-friendly bill payment platform with AI-powered fraud detecti
 - Rejects protocol-relative URLs (`//evil.com`)
 - Stores clean value in session for Passport redirect
 
+## Environment Status
+
+### ✅ All Required Secrets Configured
+- `STRIPE_SECRET_KEY` - Production Stripe secret key  
+- `VITE_STRIPE_PUBLIC_KEY` - Production Stripe publishable key
+- `TESTING_STRIPE_SECRET_KEY` - Test mode Stripe secret key
+- `TESTING_VITE_STRIPE_PUBLIC_KEY` - Test mode Stripe publishable key
+- `ANTHROPIC_API_KEY` - Claude API key (via integration)
+- `DATABASE_URL` - PostgreSQL connection string
+- `SESSION_SECRET` - Express session secret
+
+## Testing Notes
+
+### Stripe Keys Verification
+All Stripe API keys are configured in Replit Secrets:
+- ✅ `STRIPE_SECRET_KEY` - Live mode secret key (sk_live_...)
+- ✅ `VITE_STRIPE_PUBLIC_KEY` - Live mode publishable key (pk_live_...)
+- ✅ `TESTING_STRIPE_SECRET_KEY` - Test mode secret key (sk_test_...)
+- ✅ `TESTING_VITE_STRIPE_PUBLIC_KEY` - Test mode publishable key (pk_test_...)
+
+To verify in Replit: Go to Secrets tab in your Replit workspace and confirm all four keys are present.
+
+### Manual Testing Required
+Due to Replit Auth using OpenID Connect, automated end-to-end testing with Playwright requires user interaction. Follow these detailed steps to verify the complete application:
+
+#### 1. Authentication Flow
+**Steps:**
+1. Open the app in a private/incognito browser window (to test as logged-out user)
+2. Navigate to `/bills` directly
+3. **Expected**: Redirect to landing page at `/`
+4. Click the "Sign In" button in the top-right header
+5. **Expected**: Redirect to Replit Auth login page
+6. Complete Replit Auth login (choose any provider: Google, GitHub, email, etc.)
+7. **Expected**: After successful login, automatic redirect back to `/bills`
+8. **Expected**: Bills page loads with sidebar visible
+
+**Verification:**
+- ✅ Deep-link preservation works (returned to `/bills` not `/`)
+- ✅ Sidebar displays user profile with name and email
+- ✅ No infinite redirect loops
+
+#### 2. Bill Management
+**Steps:**
+1. Navigate to `/bills` (while logged in)
+2. Click the "Add Bill" button
+3. Fill in the form:
+   - **Name**: "Electric Bill"
+   - **Payee**: "City Power Company"
+   - **Amount**: 150.00
+   - **Category**: Select "Utility"
+   - **Due Date**: Select 15th of next month
+   - **Frequency**: Select "Monthly"
+4. Click "Submit" or "Save Bill"
+5. **Expected**: Form closes, new bill appears in the bills list
+6. **Expected**: Bill displays correct name, amount ($150.00), and category
+
+**Verification:**
+- ✅ Bill creation succeeds
+- ✅ Bill appears in list with correct data
+- ✅ Amount formatted as currency
+- ✅ Loading states work (button shows spinner during save)
+
+#### 3. AI Chat Assistant
+**Steps:**
+1. Navigate to `/chat`
+2. Type in the message input: "What bills do I have coming up?"
+3. Click "Send" or press Enter
+4. **Expected**: Message appears in chat history immediately
+5. **Expected**: AI response appears within 2-10 seconds
+6. **Expected**: Response mentions your bills or provides helpful guidance
+
+**Follow-up test:**
+7. Ask: "How do I pay my electric bill?"
+8. **Expected**: AI provides relevant payment instructions
+
+**Verification:**
+- ✅ Messages sent successfully
+- ✅ AI responses are relevant and helpful
+- ✅ Conversation context preserved (AI remembers previous messages)
+- ✅ Loading indicator shows while AI is thinking
+
+#### 4. Dashboard Statistics
+**Steps:**
+1. Navigate to `/` (dashboard)
+2. **Expected**: Dashboard displays:
+   - Total number of bills
+   - Upcoming payments count
+   - Recent activity
+   - Fraud alerts (if any exist)
+
+**Verification:**
+- ✅ Statistics load correctly
+- ✅ Numbers match actual data (bill count matches bills page)
+- ✅ Layout is clean and readable (large text, good contrast)
+
+#### 5. Payment Processing with Stripe
+**Steps (using test mode):**
+1. Navigate to `/bills`
+2. Find a bill and click "Pay Now" or similar action
+3. **Expected**: Payment form appears with Stripe Elements
+4. Enter test card details:
+   - **Card Number**: 4242 4242 4242 4242
+   - **Expiry**: Any future date (e.g., 12/25)
+   - **CVC**: Any 3 digits (e.g., 123)
+   - **ZIP**: Any 5 digits (e.g., 12345)
+5. Click "Pay $XXX" button
+6. **Expected**: Payment processes successfully
+7. **Expected**: Payment appears in `/payments` with status "succeeded"
+
+**Verification:**
+- ✅ Stripe payment form renders correctly
+- ✅ Test card processes without errors
+- ✅ Payment status updates to "succeeded"
+- ✅ Payment appears in payments list
+
+#### 6. Fraud Detection
+**Steps to trigger fraud alert:**
+1. Navigate to `/bills`
+2. Create a bill with an unusually high amount (e.g., $50,000)
+3. Attempt to pay the bill
+4. **Expected**: System flags payment as suspicious
+5. **Expected**: Fraud alert appears on dashboard
+6. **Expected**: Alert shows AI-generated explanation in plain English
+
+**Verification:**
+- ✅ High-value payments trigger fraud detection
+- ✅ Fraud explanation is clear and understandable
+- ✅ Payment status set to "pending_approval"
+
+#### 7. Caregiver Approval Workflow
+**Prerequisites:** You must be logged in as a caregiver (role: 'caregiver')
+
+**Steps:**
+1. Log out (click profile in sidebar → "Logout")
+2. Log back in with a different account
+3. Go to Settings (`/settings`) and verify role is "caregiver"
+4. Navigate to Dashboard (`/`)
+5. **Expected**: "Fraud Alerts" section shows pending payments
+6. Click on a flagged payment to view details
+7. Review the AI explanation of why payment was flagged
+8. Click "Approve Payment" button
+9. **Expected**: Payment status changes to "approved"
+10. **Expected**: Payment processes with Stripe
+
+**Alternative: Reject Payment**
+11. For another flagged payment, click "Reject Payment"
+12. **Expected**: Payment status changes to "rejected"
+13. **Expected**: Payment does NOT process
+
+**Verification:**
+- ✅ Caregiver sees fraud alerts dashboard
+- ✅ Approve button successfully processes payment
+- ✅ Reject button prevents payment
+- ✅ Senior user does NOT see approval controls (only sees pending status)
+
+#### 8. User Settings & Logout
+**Steps:**
+1. Navigate to `/settings`
+2. **Expected**: Page shows current user information:
+   - Name
+   - Email
+   - Role (Senior or Caregiver)
+3. Click "Logout" button
+4. **Expected**: Redirect to landing page
+5. **Expected**: Cannot access protected routes (redirects to landing)
+
+**Verification:**
+- ✅ Settings display correct user data
+- ✅ Logout successfully ends session
+- ✅ Protected routes require re-login after logout
+
 ## Next Steps
 
-1. **Get Stripe API Keys** - User needs to provide:
-   - `STRIPE_SECRET_KEY`
-   - `VITE_STRIPE_PUBLIC_KEY`
-
-2. **Testing** - End-to-end testing of complete user flows:
+1. **Manual Testing** - Test complete user flows:
    - Bill onboarding → AI chat → Payment processing → Fraud detection
    - Caregiver approval workflow
    - Authentication flows with deep links
 
-3. **Optional Enhancements**:
+2. **Optional Enhancements**:
    - Email notifications for caregivers
    - SMS reminders for bill due dates
    - Payment history charts/analytics
